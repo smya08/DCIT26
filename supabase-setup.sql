@@ -1,7 +1,7 @@
 create table if not exists public.portfolio_files (
   id uuid primary key,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  category text not null check (category in ('Activities', 'Quizzes', 'Project', 'Exam Paper')),
+  category text not null check (category in ('Activities', 'Quizzes', 'Project', 'Exam Paper', 'Certificates')),
   title text not null default '',
   description text not null default '',
   file_name text not null,
@@ -10,6 +10,13 @@ create table if not exists public.portfolio_files (
   object_path text not null unique,
   created_at timestamptz not null default now()
 );
+
+alter table public.portfolio_files
+  drop constraint if exists portfolio_files_category_check;
+
+alter table public.portfolio_files
+  add constraint portfolio_files_category_check
+  check (category in ('Activities', 'Quizzes', 'Project', 'Exam Paper', 'Certificates'));
 
 alter table public.portfolio_files enable row level security;
 

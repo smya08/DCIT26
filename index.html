@@ -189,7 +189,7 @@
           <div>
             <p class="eyebrow">My work, in one place</p>
             <h2 id="directory-title">File directory</h2>
-            <p>Browse coursework or add a file to Activities, Quizzes, Project, or Exam Paper.</p>
+            <p>Browse coursework or add a file to Activities, Quizzes, Project, Exam Paper, or Certificates.</p>
           </div>
         </div>
         <div class="directory-panel">
@@ -199,6 +199,7 @@
               <button class="tab" id="tab-quizzes" type="button" role="tab" aria-selected="false" data-category="Quizzes">Quizzes</button>
               <button class="tab" id="tab-project" type="button" role="tab" aria-selected="false" data-category="Project">Project</button>
               <button class="tab" id="tab-exam-paper" type="button" role="tab" aria-selected="false" data-category="Exam Paper">Exam Paper</button>
+              <button class="tab" id="tab-certificates" type="button" role="tab" aria-selected="false" data-category="Certificates">Certificates</button>
             </div>
             <div class="toolbar-actions">
               <label class="sr-only" for="file-search">Search files</label>
@@ -223,7 +224,7 @@
           <div class="form-group">
             <label class="form-label" for="file-category">Category</label>
             <select class="field" id="file-category" name="category" required>
-              <option>Activities</option><option>Quizzes</option><option>Project</option><option>Exam Paper</option>
+              <option>Activities</option><option>Quizzes</option><option>Project</option><option>Exam Paper</option><option>Certificates</option>
             </select>
           </div>
           <div class="form-group">
@@ -264,6 +265,7 @@
       <div class="modal-header">
         <h2 id="preview-title">File preview</h2>
         <div class="preview-actions">
+          <a class="secondary-button" id="download-preview-file" href="#" hidden>Download</a>
           <a class="secondary-button" id="open-preview-file" href="#" target="_blank" rel="noopener noreferrer" hidden>Open in new tab</a>
           <button class="icon-button" type="button" data-close="file-modal" aria-label="Close file preview">×</button>
         </div>
@@ -274,7 +276,7 @@
 
   <script src="supabase-config.js"></script>
   <script>
-    const categories = ["Activities", "Quizzes", "Project", "Exam Paper"];
+    const categories = ["Activities", "Quizzes", "Project", "Exam Paper", "Certificates"];
     const config = window.portfolioSupabase || {};
     const cloudEnabled = Boolean(config.url && config.anonKey);
     const starterFiles = [
@@ -282,9 +284,12 @@
       { id: "starter-quiz-1", category: "Quizzes", name: "QUIZ #1.PNG", path: "QUIZ%20%231.PNG" },
       { id: "starter-quiz-2", category: "Quizzes", name: "QUIZ #2.PNG", path: "QUIZ%20%232.PNG" },
       { id: "starter-quiz-3", category: "Quizzes", name: "QUIZ #3.PNG", path: "QUIZ%20%233.PNG" },
+      { id: "starter-quiz-4", category: "Quizzes", name: "QUIZ #4.jpg", path: "QUIZ%20%234.jpg" },
+      { id: "starter-quiz-5", category: "Quizzes", name: "QUIZ #5.jpg", path: "QUIZ%20%235.jpg" },
       { id: "starter-long-quiz", category: "Quizzes", name: "LONG QUIZ.PNG", path: "LONG%20QUIZ.PNG" },
       { id: "starter-project-report", category: "Activities", name: "Emerging_Technologies_Report.pdf", path: "Emerging_Technologies_Report.pdf" },
-      { id: "starter-midterm", category: "Exam Paper", name: "MIDTERM EXAM.jpg", path: "MIDTERM%20EXAM.jpg" }
+      { id: "starter-midterm", category: "Exam Paper", name: "MIDTERM EXAM.jpg", path: "MIDTERM%20EXAM.jpg" },
+      { id: "starter-certificate", category: "Certificates", name: "Certificate.pdf", path: "Certificate.pdf" }
     ];
     const grid = document.getElementById("file-grid");
     const count = document.getElementById("file-count");
@@ -294,9 +299,12 @@
     const uploadForm = document.getElementById("upload-form");
     const uploadError = document.getElementById("upload-error");
     const categorySelect = document.getElementById("file-category");
+    const uploadFileInput = document.getElementById("file-input");
+    const uploadHint = document.getElementById("upload-hint");
     const fileModal = document.getElementById("file-modal");
     const modalBody = document.getElementById("modal-body");
     const previewTitle = document.getElementById("preview-title");
+    const downloadPreviewFile = document.getElementById("download-preview-file");
     const openPreviewFile = document.getElementById("open-preview-file");
     const accountModal = document.getElementById("account-modal");
     const accountForm = document.getElementById("account-form");
@@ -308,6 +316,13 @@
     let session = null;
     let activeObjectUrl = null;
     let lastFocusedElement = null;
+    let storageHint = "";
+
+    function updateUploadGuidance() {
+      const isCertificate = categorySelect.value === "Certificates";
+      uploadFileInput.accept = isCertificate ? ".pdf,.jpg,.jpeg,.png" : "";
+      uploadHint.textContent = `${storageHint}${isCertificate ? " Certificates must be PDF, JPG, or PNG files." : ""}`;
+    }
 
     function openDatabase() {
       return new Promise((resolve, reject) => {
@@ -498,9 +513,9 @@
         const empty = document.createElement("div");
         empty.className = "empty-state";
         const heading = document.createElement("strong");
-        heading.textContent = query ? "No files match your search" : "This folder is ready for you";
+        heading.textContent = query ? "No files match your search" : activeCategory === "Certificates" ? "No certificates yet" : "This folder is ready for you";
         const message = document.createElement("span");
-        message.textContent = query ? "Try a different search, or clear the search field." : "Add your first file to get started.";
+        message.textContent = query ? "Try a different search, or clear the search field." : activeCategory === "Certificates" ? "Add your first certificate to get started." : "Add your first file to get started.";
         empty.append(heading, message);
         grid.append(empty);
         return;
@@ -577,6 +592,9 @@
       modal.classList.add("hidden");
       if (modal === fileModal) {
         modalBody.replaceChildren();
+        downloadPreviewFile.hidden = true;
+        downloadPreviewFile.removeAttribute("href");
+        downloadPreviewFile.removeAttribute("download");
         openPreviewFile.hidden = true;
         openPreviewFile.removeAttribute("href");
         if (activeObjectUrl) {
@@ -589,6 +607,11 @@
 
     function appendPreview(file, filePath) {
       const extension = extensionOf(file.name);
+      if (file.category === "Certificates") {
+        downloadPreviewFile.href = filePath;
+        downloadPreviewFile.download = file.name;
+        downloadPreviewFile.hidden = false;
+      }
       if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(extension)) {
         const image = document.createElement("img");
         image.src = filePath;
@@ -619,6 +642,9 @@
 
     async function openFile(file) {
       modalBody.replaceChildren();
+      downloadPreviewFile.hidden = true;
+      downloadPreviewFile.removeAttribute("href");
+      downloadPreviewFile.removeAttribute("download");
       previewTitle.textContent = file.title || file.name;
       showModal(fileModal);
       if (!file.storage && !file.blob) {
@@ -652,6 +678,10 @@
       const file = document.getElementById("file-input").files[0];
       if (!file) {
         uploadError.textContent = "Choose a file before saving.";
+        return;
+      }
+      if (categorySelect.value === "Certificates" && !/\.(pdf|jpe?g|png)$/i.test(file.name)) {
+        uploadError.textContent = "Choose a PDF, JPG, or PNG file for Certificates.";
         return;
       }
       if (cloudEnabled && !session) {
@@ -722,8 +752,10 @@
       uploadError.textContent = "";
       uploadForm.reset();
       categorySelect.value = activeCategory;
+      updateUploadGuidance();
       showModal(uploadModal);
     });
+    categorySelect.addEventListener("change", updateUploadGuidance);
     document.querySelectorAll(".tab").forEach(tab => {
       tab.addEventListener("click", () => {
         activeCategory = tab.dataset.category;
@@ -777,9 +809,10 @@
     });
 
     async function initialize() {
-      document.getElementById("upload-hint").textContent = cloudEnabled
+      storageHint = cloudEnabled
         ? "Your file will be stored in your private cloud directory and available when you sign in on another device."
         : "Files are saved in this browser on this device. Configure Supabase to sync between devices.";
+      updateUploadGuidance();
       updateAccountButton();
       try {
         localFiles = await readLocalFiles();
