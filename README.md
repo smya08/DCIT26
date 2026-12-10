@@ -25,7 +25,8 @@ Until Supabase is configured, newly added files are stored in that browser on th
 
 ## Directory behavior
 
-- Add, search, preview, and delete files in Activities, Quizzes, Project, and Exam Paper.
+- Add, search, preview, and delete files in Activities, Quizzes, Project, Exam Paper, and Certificates.
+- Certificates accept PDF, JPG, and PNG files and can be downloaded from their preview.
 - Images and PDFs can be previewed; other file types can be downloaded.
 - With Supabase enabled, uploaded documents are stored in a private bucket and require the owner's sign-in to view.
 - Without Supabase configuration, uploads use browser IndexedDB and do not sync to another device.
